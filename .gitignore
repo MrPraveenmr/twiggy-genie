@@ -1,0 +1,6 @@
+*.sqlite*
+node_modules/
+.env
+catalog.json
+*.zip
+
