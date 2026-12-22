@@ -41,3 +41,11 @@ The official v1 JSON files in data/ supply 120 restaurants, 3,000 dishes and 40 
 
 Build with `docker build -t twiggy .` and run `docker run -p 3000:3000 -v twiggy-data:/data twiggy`. Use HTTPS at the reverse proxy and preserve the Host header. Docker and remote hosting have not been tested. See ARCHITECTURE.md for limits and deployment considerations.
 
+
+## Optional Groq search
+
+Use Node 24. Set GENIE_AI=groq and GROQ_API_KEY in the server environment only. GROQ_MODEL defaults to llama-3.3-70b-versatile. Restart the server. No extra packages are necessary. For a local test, keep the default loopback binding. Before enabling this on a public endpoint, add usage limits and restrict access to avoid unbounded provider costs.
+
+In an empty cart try “/ask kuch halka chahiye under 350”. Only text after /ask is sent to Groq. Keep personal information out of that message. The model can suggest search filters or request clarification. It receives no tool results. Verify the filters in the trace and review the results. The next message can be “add 1” to select a dish. Review the preview and say “yes” for checkout. Existing profile rules and additional confirmation still apply. Ordinary messages use the original parser. Model interpretation of extra constraints may be imperfect.
+
+Run node groq-test.mjs for simulated provider and tool responses. The official eval and regression scripts exercise the standard path. Their numbers do not measure the model.
