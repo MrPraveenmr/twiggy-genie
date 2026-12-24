@@ -9,6 +9,23 @@ db.exec('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQ
 const rand=()=>randomBytes(32).toString('hex')
 const digest=t=>createHash('sha256').update(t).digest('hex')
 const states=new Map(),busy=new Set()
+// Per-process limits for a single-instance demo. Never trust client-supplied IP headers.
+const buckets=new Map()
+function overLimit(key,maximum){
+ const minute=Math.floor(Date.now()/60000)
+ const prev=buckets.get(key)
+ const count=prev?.minute===minute?prev.count+1:1
+ buckets.set(key,{minute,count})
+ return count>maximum
+}
+setInterval(()=>{
+ const minute=Math.floor(Date.now()/60000)
+ for(const [key,v] of buckets)if(v.minute<minute)buckets.delete(key)
+ for(const [key,v] of states)if(v.expiry<=Date.now())states.delete(key)
+ db.prepare('DELETE FROM sessions WHERE expiry<=?').run(Date.now())
+ db.exec('DELETE FROM users WHERE email IS NULL AND NOT EXISTS (SELECT 1 FROM sessions WHERE uid=users.id)')
+},60000).unref()
+db.exec('CREATE INDEX IF NOT EXISTS session_uid ON sessions(uid)')
 const load=id=>JSON.parse(db.prepare('SELECT data FROM users WHERE id=?').get(id).data)
 function execute(uid,name,args){
  const u=load(uid),out=run(u,name,args)
@@ -18,19 +35,35 @@ function execute(uid,name,args){
 }
 export const server=http.createServer(async(req,res)=>{
  const path=req.url
+ res.setHeader('X-Content-Type-Options','nosniff')
+ res.setHeader('X-Frame-Options','DENY')
+ function limited(){
+  res.setHeader('Retry-After','60')
+  return send({error:'Usage limit reached. Retry in one minute.'},429)
+ }
  function send(data,status=200){
   res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'})
   res.end(JSON.stringify(data))
  }
  try{
+  if(path==='/healthz'&&req.method==='GET'){
+   try{
+    db.prepare('SELECT id FROM users LIMIT 1').get()
+    return send({status:'ok'})
+   }catch{return send({status:'unavailable'},503)}
+  }
   if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)return send({error:'Origin denied'},403)
   if(path==='/'&&req.method==='GET'){res.setHeader('content-type','text/html; charset=utf-8');return res.end(fs.readFileSync(new URL('index.html',import.meta.url)))}
   if(req.method!=='POST')return send({},405)
   let raw=''
   req.setEncoding('utf8')
   for await(const part of req){raw+=part;check(raw.length<32768,'Body too large')}
-  const b=JSON.parse(raw||'{}')
+  let b
+  try{b=JSON.parse(raw||'{}')}catch{return send({error:'Invalid JSON'},400)}
+  if(!b||typeof b!=='object'||Array.isArray(b))return send({error:'Expected a JSON object'},400)
   if(['/api/eval/token','/api/signup','/api/login'].includes(path)){
+   if(overLimit(path,path==='/api/eval/token'?120:40))return limited()
+   if(path!=='/api/eval/token'&&typeof b.email!=='string')return send({error:'Missing email'},400)
    const test=path==='/api/eval/token',email=test?null:lower(b.email)
    if(!test)check(email.includes('@')&&typeof b.password==='string'&&b.password.length>=8,'Enter email and password (8+ characters)')
    let uid
@@ -51,21 +84,25 @@ export const server=http.createServer(async(req,res)=>{
    return send({token})
   }
   const token=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1]
-  const uid=token&&db.prepare('SELECT uid FROM sessions WHERE key=? AND expiry>?').get(digest(token),Date.now())?.uid
+  const key=token&&digest(token)
+  const session=key&&db.prepare('SELECT uid,expiry FROM sessions WHERE key=? AND expiry>?').get(key,Date.now())
+  const uid=session?.uid
   if(!uid){res.setHeader('WWW-Authenticate','Bearer');return send({error:'Sign in required'},401)}
+  if(overLimit('user:'+uid,600))return limited()
   if(path==='/api/profile')return send(load(uid).profile)
   if(path==='/api/chat'){
    check(typeof b.message==='string'&&b.message.trim(),'Missing message')
    check(!busy.has(uid),'Wait for previous response')
+   if(/^\/ask(?:\s|$)/i.test(b.message.trim())&&(overLimit('ai:'+uid,12)||overLimit('ai',30)))return limited()
    busy.add(uid)
    res.writeHead(200,{'content-type':'application/x-ndjson','cache-control':'no-store','x-accel-buffering':'no'})
    const emit=x=>res.write(JSON.stringify(x)+'\n')
    try{
-    if(!states.has(token)){
+    if(!states.has(key)){
      const u=load(uid)
-     states.set(token,{latest:u.latest,last:u.orders[u.latest]?.items})
+     states.set(key,{expiry:session.expiry,latest:u.latest,last:u.orders[u.latest]?.items})
     }
-    const reply=await chat('http://127.0.0.1:'+server.address().port,token,states.get(token),b.message,emit)
+    const reply=await chat('http://127.0.0.1:'+server.address().port,token,states.get(key),b.message,emit)
     for(const word of reply.match(/\S+\s*/g)??[]){emit({text:word});if(process.env.DB!==':memory:')await new Promise(r=>setTimeout(r,18))}
    }catch(e){emit({text:e.message})}finally{busy.delete(uid);res.end()}
    return
@@ -73,6 +110,7 @@ export const server=http.createServer(async(req,res)=>{
   if(path.startsWith('/api/'))return send(execute(uid,path.slice(5),b))
   if(path!=='/mcp')return send({},404)
   const {id,method,params}=b
+  if(method==='tools/call'&&(!params||typeof params.name!=='string'))return send({jsonrpc:'2.0',id:id??null,error:{code:-32602,message:'Missing tool name'}})
   if(id===undefined){res.writeHead(202);return res.end()}
   const reply=result=>send({jsonrpc:'2.0',id,result})
   if(method==='initialize')return reply({protocolVersion:['2025-03-26','2025-06-18','2025-11-25'].includes(params.protocolVersion)?params.protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'Twiggy',version:'1.0.0'}})

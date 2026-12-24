@@ -49,3 +49,15 @@ Use Node 24. Set GENIE_AI=groq and GROQ_API_KEY in the server environment only. 
 In an empty cart try “/ask kuch halka chahiye under 350”. Only text after /ask is sent to Groq. Keep personal information out of that message. The model can suggest search filters or request clarification. It receives no tool results. Verify the filters in the trace and review the results. The next message can be “add 1” to select a dish. Review the preview and say “yes” for checkout. Existing profile rules and additional confirmation still apply. Ordinary messages use the original parser. Model interpretation of extra constraints may be imperfect.
 
 Run node groq-test.mjs for simulated provider and tool responses. The official eval and regression scripts exercise the standard path. Their numbers do not measure the model.
+
+## Competition deployment
+
+Run node check-local.mjs with Node 24. This starts a temporary in-memory service, calls all eight tools over HTTP and exercises the Groq request cap without using a provider key.
+
+For Render use a Docker Web Service on main, Dockerfile in the root, one instance, health check /healthz, HOST=0.0.0.0 and NODE_ENV=production. Let the platform set PORT. For durable SQLite attach a writable persistent disk at /data and use DB=/data/genie.sqlite. Without a disk assume all data disappears on restart. The cloud database starts empty. Use simulated identities only.
+
+Enable optional model search with GENIE_AI=groq and a secret GROQ_API_KEY. Only messages beginning with /ask go to Groq. Use “more” to browse, “add 1” to select or “replace 1” to swap the last cart line. Never paste personal data or secrets into chat. Only profile restrictions are enforced across all clients. Standard evaluation uses the rule-based path and does not measure live inference.
+
+After deployment set BASE_URL to the actual HTTPS service root in your terminal and run node deployment-test.mjs. It provisions two test users and places and cancels a simulated order. Run node sdk-smoke.mjs separately for SDK compatibility. Confirm persistence by signing in with a demo account, adding a dish, restarting the service and signing in again.
+
+The demo limits requests per process per minute: 120 evaluation tokens, 40 signups and 40 logins, 600 authenticated calls per user including internal calls, 12 /ask messages per user and 30 across all users. A 429 response means wait a minute. Quotas reset on restart and do not cap costs. Configure provider usage limits before public access. Expired sessions and orphaned evaluation accounts are removed every minute. Registered accounts persist. A single-process demo does not provide distributed abuse protection.
