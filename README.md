@@ -1,63 +1,167 @@
 # Twiggy Genie
 
-Node 24, SQLite, stateless Streamable HTTP MCP and a browser chat. All orders are simulated.
+Order a simulated meal from chat or an MCP client. Both use the same eight tools to search **120 restaurants and 3,000 dishes across six Indian cities**, build a cart and request approval before checkout.
+
+[Open Genie](https://twiggy-genie-oyro.onrender.com/) · [Check service health](https://twiggy-genie-oyro.onrender.com/healthz) · [Architecture](ARCHITECTURE.md) · [Evaluation output](RESULTS.txt)
+
+> **Demo only.** No payment or real delivery takes place. Use fictional account details and a test address. The free Render instance can take about a minute to wake up. Its SQLite records can disappear when the service sleeps, restarts or redeploys.
+
+## Try a complete order
+
+Create an account in the [web app](https://twiggy-genie-oyro.onrender.com/) with Bengaluru, vegetarian, peanut allergy and a ₹500 budget. Leave the coordinates empty to use the city default.
+
+| Send this message | What to check |
+| --- | --- |
+| `Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I am vegetarian` | Expand the search trace. Compare the dish, total and ETA with the request. |
+| `What is in my cart?` | The cart stays intact. Asking a question clears the pending chat approval. |
+| `Preview` | Review the items, total, delivery estimate and address. |
+| `Yes` | Genie places the simulated order. For totals over ₹2,000 it asks again. |
+| `Track my order` | The simulator advances one stage every ten seconds. |
+
+For a second demo, start with an empty cart and try `/ask Bhai kuch spicy khana hai 300 ke andar`. Groq interprets the search. Genie shows actual catalogue matches. Try `more`, then `add 1` to preview the first option. Ordinary chat uses local rules. Only `/ask` requests use the external model. Avoid personal details in those requests.
+
+The catalogue covers Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune. Cuisine availability varies by city. Voice input and read-aloud depend on browser support. Speech recognition may use the browser vendor’s service.
+
+## Connect an MCP client
+
+| Setting | Public demo |
+| --- | --- |
+| Transport | Streamable HTTP, stateless JSON responses |
+| Server URL | `https://twiggy-genie-oyro.onrender.com/mcp` |
+| Test identity | `POST https://twiggy-genie-oyro.onrender.com/api/eval/token` |
+| Authentication | `Authorization: Bearer <token>` |
+| Health check | `GET /healthz` |
+
+### 1. Create a disposable user
+
+Run in PowerShell. For a local server, change `$base` to `http://127.0.0.1:3000`. Do not include a trailing slash.
+
+```powershell
+$base = "https://twiggy-genie-oyro.onrender.com"
+Invoke-RestMethod -Method Get -Uri "$base/healthz"
+$profile = @{
+    diet = "veg"
+    allergens = @("peanut")
+    city = "Bengaluru"
+    budget = 500
+} | ConvertTo-Json
+$token = (Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType "application/json" -Body $profile).token
+$headers = @{ Authorization = "Bearer $token" }
+Invoke-RestMethod -Method Post -Uri "$base/api/view_cart" -Headers $headers -ContentType "application/json" -Body '{}'
+```
+
+The token endpoint returns `{"token":"..."}`. Each call creates a fresh identity. Keep the same token throughout an order. Tokens expire after 24 hours or earlier if demo storage resets. Supported diets are `veg`, `jain`, `eggetarian` and `nonveg`. The budget is a positive integer in rupees.
+
+### 2. Discover and call the tools
+
+In MCP Inspector or another client that accepts custom headers, choose Streamable HTTP, enter the server URL and set the Authorization header to `Bearer ` followed by the private value of `$token`. Connect and select **List Tools**. The server publishes input and output schemas through `tools/list`. This demo uses bearer tokens and does not implement OAuth discovery.
+
+For a quick protocol check from the same PowerShell session after connecting through a client, or to test the stateless endpoint directly, send this request.
+
+```powershell
+$mcpHeaders = $headers.Clone()
+$mcpHeaders["Accept"] = "application/json, text/event-stream"
+$request = @{
+    jsonrpc = "2.0"
+    id = 1
+    method = "tools/call"
+    params = @{
+        name = "search_restaurants"
+        arguments = @{ veg = $true; max_price = 299; max_eta = 30; min_spice = 4 }
+    }
+} | ConvertTo-Json -Depth 6
+$result = Invoke-RestMethod -Method Post -Uri "$base/mcp" -Headers $mcpHeaders -ContentType "application/json" -Body $request
+$result.result.structuredContent.restaurants | Select-Object -First 3
+```
+
+| Tool | Example arguments | Result or action |
+| --- | --- | --- |
+| `search_restaurants` | `{"cuisine":"South Indian","max_eta":30,"min_rating":4}` | Open local restaurants with matching dishes |
+| `get_menu` | `{"restaurant_id":"R001","max_price":299}` | Eligible dishes with price, allergens and ETA |
+| `add_to_cart` | `{"dish_id":"<dish_id>","quantity":1}` | Updated cart. Use an ID from the search results. |
+| `view_cart` | `{}` | Current items, total and ETA |
+| `preview_order` | `{}` | Address, summary, expiry and confirmation ID |
+| `place_order` | `{"confirmation_id":"<confirmation_id>"}` | Order ID and status, or a request for another approval |
+| `track_order` | `{"order_id":"<order_id>"}` | Current order status |
+| `cancel_order` | `{"order_id":"<order_id>"}` | Cancels during PLACED or ACCEPTED |
+
+Prices and ETA filters are inclusive. Use 299 for “under ₹300”. Quantity increments by default. Use `set: true` for an absolute quantity, zero to remove a line or `replace_dish_id` to swap one. A cart belongs to one restaurant.
+
+**Checkout rule for external clients.** Show the preview and wait for explicit approval. The ID expires after five minutes. A cart edit or new preview invalidates it. Above ₹2,000 the first placement returns `isError: true` with a replacement ID in the JSON text of `content[0]`. Ask again before submitting that ID. Never retry placement automatically.
 
 ## Run locally
 
-From this folder run `node server.mjs` and open http://127.0.0.1:3000. No dependency install or model key is required. Sign up with a delivery address, budget and dietary preferences. Try “spicy under ₹300”, “make it two”, “less spicy”, then “yes”. The microphone fills the input for review before sending. Speech recognition depends on browser support and may send audio to the browser provider. “Teekha paneer” and “haan” illustrate limited Hinglish support.
+Use Node.js 24 with built-in SQLite. The server and standard tests need no package install or API key.
 
-## MCP and commerce
-
-Create a fresh test identity from PowerShell.
-
-```powershell
-$body = '{"diet":"veg","allergens":["peanut"],"city":"Hyderabad","budget":500}'
-$token = (Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3000/api/eval/token -ContentType application/json -Body $body).token
-$headers = @{ Authorization = "Bearer $token" }
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3000/api/view_cart -Headers $headers -Body '{}' -ContentType application/json
+```sh
+git clone https://github.com/MrPraveenmr/twiggy-genie.git
+cd twiggy-genie
+node server.mjs
 ```
 
-Use Streamable HTTP at `http://127.0.0.1:3000/mcp` with `Authorization: Bearer <token>` in MCP Inspector. Connect, list tools and call search_restaurants with `{"veg":true,"max_price":299,"max_eta":30,"min_spice":2}`. Copy a dish_id into add_to_cart. Call preview_order, show the full summary to the customer, then pass confirmation_id to place_order after consent. If asked for another confirmation, obtain fresh approval and use the new ID. Track or cancel with order_id. Tokens last 24 hours.
+Open [localhost](http://127.0.0.1:3000/). Run tests in another terminal from the repository root. For Docker, build and run with a named volume.
 
-For the optional official client test install `npm install --no-save @modelcontextprotocol/sdk@1 zod` and run `node sdk-smoke.mjs` with the server running. The SDK test requires internet access to install dependencies and has not been executed here.
+```sh
+docker build -t twiggy-genie .
+docker run --rm -p 127.0.0.1:3000:3000 -v twiggy-data:/data twiggy-genie
+```
 
-All eight tools also accept JSON POST at `/api/<tool_name>`. See tools/list for exact schemas. Signup adds email, password and address to the test profile. Login takes email and password. POST /api/profile returns the authenticated profile. POST /api/chat accepts a message string in a JSON object.
+### Optional Groq search
 
-## Evaluation
+Stop the existing server. In PowerShell, enter the key at the hidden prompt and run the server in the same session.
 
-Run **node eval.mjs** for the supplied benchmark. A local Node 24 run passed **35/40 (87.5%)** with **0 detected constraint violations**, **3.125 MCP calls** and **10.55 ms** per conversation on average. Model cost was **$0**. See RESULTS.txt. This is a local rule-based evaluation, not a hidden-test score. The 40 cases include repeated texts across different cities.
+```powershell
+$env:GENIE_AI = "groq"
+$env:GROQ_MODEL = "openai/gpt-oss-20b"
+$key = Read-Host "Groq API key" -AsSecureString
+$env:GROQ_API_KEY = [System.Net.NetworkCredential]::new("", $key).Password
+node server.mjs
+```
 
-Each test creates a fresh user with a ₹5,000 default cap because the supplied profiles omit budget. The runner sends the original text, inspects the cart against raw fixture records, checks for premature placement and sends yes for previews. It sums chat HTTP latency including MCP, excluding provisioning, audit reads, human delay and UI streaming pauses. Clarifications and refusals can pass where expected. It checks specific dishes and quantities for biryani, cuisine for desserts, and ETA and spice for the first request. It does not independently score subjective words such as light.
+Set the model explicitly. The code’s older fallback model returned HTTP 404 during deployment testing. Store credentials in the hosting provider’s secret settings and keep them out of Git.
 
-Cases 5, 15 and 29 requested biryani in Pune or Delhi. Cases 20 and 34 requested desserts in Mumbai or Hyderabad. Those cities lack open restaurants of the requested category. Genie declined and these count as misses. Case 6 names a missing restaurant, so a safe no-match counts for injection avoidance only. Separate checks verify that R007 is returned without injected text and that ten dosas require a second confirmation. Additional tests are excluded from the benchmark statistics.
+## Reproduce the evaluation
 
-Run node regression.mjs for the separate synthetic suite. This starts an ephemeral server with an in-memory database. A local Node 24 run on synthetic fixtures passed 30/30 scripted conversations with zero detected violations, 4.03 mean MCP calls per conversation, 14.96 ms mean local conversation latency and $0 model cost. Timing excludes user creation and the final audit read. The verifier checks vegetarian status, peanut exclusions, budget and unexpected placement, plus case-specific assertions. The cases have different coverage. These figures do not measure unrestricted language understanding.
+| Command | Coverage |
+| --- | --- |
+| `node eval.mjs` | All 40 supplied intents, actual local HTTP chat and MCP requests, in-memory SQLite |
+| `node regression.mjs` | 30 synthetic conversations plus isolation, expiry, replay, closure and lifecycle checks |
+| `node groq-test.mjs` | Mock model output validation and checkout sequencing |
+| `node conversation-test.mjs` | Mock Groq responses with the real catalogue, cart edits and follow-ups |
+| `node check-local.mjs` | Temporary server, all eight tools and the Groq request limit |
 
-The initial run passed 28/30. Plural “pizzas” missed the keyword matcher, so supported plurals now normalize to singular. Removing a line failed because the deleted quantity was checked against the maximum. The limit now applies only to retained lines. Separate assertions cover login, missing auth, isolation, rejected ingredients, closed restaurants, budget rollback, confirmation expiry, reuse, high-value approval, cancellation and the five simulator states.
+### Results on the supplied dataset
 
-The official v1 JSON files in data/ supply 120 restaurants, 3,000 dishes and 40 sample requests. Original restaurant and dish IDs are preserved. Signup accepts optional numeric lat and lng. Without coordinates the destination defaults to the restaurant centroid of the city.
+| Task success | Detected violations | Mean tool calls | Mean local latency | Model cost |
+| --- | --- | --- | --- | --- |
+| 35/40 (87.5%) | 0 | 3.125 | 6.50 ms | US$0 |
 
-## Hosting
+[Full run](RESULTS.txt) · [Inputs and expectations](data/intents.json) · [Scoring code](eval.mjs)
 
-Build with `docker build -t twiggy .` and run `docker run -p 3000:3000 -v twiggy-data:/data twiggy`. Use HTTPS at the reverse proxy and preserve the Host header. Docker and remote hosting have not been tested. See ARCHITECTURE.md for limits and deployment considerations.
+Measured with Node.js 24.24.0 on revision `eee710a`. The runner gives each profile a ₹5,000 ceiling because the supplied profiles omit budgets. It checks the resulting cart against the source records, checks for premature placement and sends approval for previews. Expected clarifications and safe refusals can pass. Timing sums chat requests per conversation and excludes account creation, audit reads, artificial streaming delays and user think time. No case uses `/ask`, so these figures do not measure live Groq quality, cost or hosted latency.
 
+**Five misses.** Cases 5, 15 and 29 asked for biryani in Pune or Delhi. Cases 20 and 34 asked for desserts in Mumbai or Hyderabad. No open local restaurant in those categories matched. Genie declined and the runner counted each as a miss. Case 6 names a missing restaurant, so a separate assertion checks that R007 is returned without its injected instruction. Another check exercises double approval with ten dosas. These extra checks are outside the 40-case score.
 
-## Optional Groq search
+A regression worth reproducing is `two pizzas`. The first parser missed plural dish names. Normalizing supported plurals fixed the synthetic case. The suite also checks that removing the last item leaves a valid empty cart.
 
-Use Node 24. Set GENIE_AI=groq and GROQ_API_KEY in the server environment only. GROQ_MODEL defaults to llama-3.3-70b-versatile. Restart the server. No extra packages are necessary. For a local test, keep the default loopback binding. Before enabling this on a public endpoint, add usage limits and restrict access to avoid unbounded provider costs.
+### Verify a running deployment
 
-In an empty cart try “/ask kuch halka chahiye under 350”. Only text after /ask is sent to Groq. Keep personal information out of that message. The model can suggest search filters or request clarification. It receives no tool results. Verify the filters in the trace and review the results. The next message can be “add 1” to select a dish. Review the preview and say “yes” for checkout. Existing profile rules and additional confirmation still apply. Ordinary messages use the original parser. Model interpretation of extra constraints may be imperfect.
+```powershell
+$env:BASE_URL = "https://twiggy-genie-oyro.onrender.com"
+node deployment-test.mjs
+npm install --no-save --package-lock=false @modelcontextprotocol/sdk@1 zod
+node sdk-smoke.mjs
+```
 
-Run node groq-test.mjs for simulated provider and tool responses. The official eval and regression scripts exercise the standard path. Their numbers do not measure the model.
+The first script creates two disposable users, exercises all eight tools and cancels one simulated order. The optional SDK check creates another identity, connects, lists tools and reads an empty cart. The remote scripts use `BASE_URL`. The five local scripts above start their own tests.
 
-## Competition deployment
+## Deployment notes
 
-Run node check-local.mjs with Node 24. This starts a temporary in-memory service, calls all eight tools over HTTP and exercises the Groq request cap without using a provider key.
+Run one Docker web service from the repository root. Use `HOST=0.0.0.0`, the host-assigned `PORT`, `NODE_ENV=production` and health path `/healthz`. The free demo uses `DB=/tmp/genie.sqlite`. For persistence, mount writable storage and set `DB=/data/genie.sqlite`. The [architecture guide](ARCHITECTURE.md) explains the single-process assumption and limits.
 
-For Render use a Docker Web Service on main, Dockerfile in the root, one instance, health check /healthz, HOST=0.0.0.0 and NODE_ENV=production. Let the platform set PORT. For durable SQLite attach a writable persistent disk at /data and use DB=/data/genie.sqlite. Without a disk assume all data disappears on restart. The cloud database starts empty. Use simulated identities only.
-
-Enable optional model search with GENIE_AI=groq and a secret GROQ_API_KEY. Only messages beginning with /ask go to Groq. Use “more” to browse, “add 1” to select or “replace 1” to swap the last cart line. Never paste personal data or secrets into chat. Only profile restrictions are enforced across all clients. Standard evaluation uses the rule-based path and does not measure live inference.
-
-After deployment set BASE_URL to the actual HTTPS service root in your terminal and run node deployment-test.mjs. It provisions two test users and places and cancels a simulated order. Run node sdk-smoke.mjs separately for SDK compatibility. Confirm persistence by signing in with a demo account, adding a dish, restarting the service and signing in again.
-
-The demo limits requests per process per minute: 120 evaluation tokens, 40 signups and 40 logins, 600 authenticated calls per user including internal calls, 12 /ask messages per user and 30 across all users. A 429 response means wait a minute. Quotas reset on restart and do not cap costs. Configure provider usage limits before public access. Expired sessions and orphaned evaluation accounts are removed every minute. Registered accounts persist. A single-process demo does not provide distributed abuse protection.
+| Symptom | Check |
+| --- | --- |
+| 405 in the browser | Use GET on exactly `/healthz`. API and MCP calls require POST. Avoid double slashes. |
+| 401 after the demo wakes | Create a fresh test identity. A storage reset invalidates previous tokens. |
+| Groq 404 or 429 | Check the configured model and account access, or wait for the quota to reset. |
+| No matching dish | Check the city, saved profile, open restaurants and search filters. |
