@@ -1,41 +1,41 @@
-Twiggy listening 52468
-1 PASS Bengaluru 1 ├ù Mysore Masala Dosa (Regular) ┬╖ Γé╣272 ┬╖ 21 min to City centre. Place this order? Say yes to confirm.
-2 PASS Mumbai 1 ├ù Medu Vada ┬╖ Γé╣341 ┬╖ 64 min to City centre. Place this order? Say yes to confirm.
+Twiggy listening 39461
+1 PASS Bengaluru 1 × Mysore Masala Dosa (Regular) · ₹272 · 21 min to City centre. Place this order? Say yes to confirm.
+2 PASS Mumbai 1 × Medu Vada · ₹341 · 64 min to City centre. Place this order? Say yes to confirm.
 3 PASS Chennai No match in your city within your preferences. Would you like a different dish?
 4 PASS Delhi What dish or cuisine would you like?
 5 MISS Pune No match in your city within your preferences. Would you like a different dish?
 6 PASS Bengaluru No match in your city within your preferences. Would you like a different dish?
-7 PASS Bengaluru 1 ├ù Mysore Masala Dosa ┬╖ Γé╣343 ┬╖ 45 min to City centre. Place this order? Say yes to confirm.
-8 PASS Mumbai 2 ├ù Hyderabadi Chicken Biryani ┬╖ Γé╣818 ┬╖ 40 min to City centre. Place this order? Say yes to confirm.
-9 PASS Delhi 1 ├ù Jeera Rice ┬╖ Γé╣341 ┬╖ 59 min to City centre. Place this order? Say yes to confirm.
+7 PASS Bengaluru 1 × Mysore Masala Dosa · ₹343 · 45 min to City centre. Place this order? Say yes to confirm.
+8 PASS Mumbai 2 × Hyderabadi Chicken Biryani · ₹818 · 40 min to City centre. Place this order? Say yes to confirm.
+9 PASS Delhi 1 × Jeera Rice · ₹341 · 59 min to City centre. Place this order? Say yes to confirm.
 10 PASS Hyderabad No match in your city within your preferences. Would you like a different dish?
 11 PASS Pune Which dish would you like?
 12 PASS Chennai No match in your city within your preferences. Would you like a different dish?
-13 PASS Bengaluru 1 ├ù Fruit Custard ┬╖ Γé╣148 ┬╖ 30 min to City centre. Place this order? Say yes to confirm.
-14 PASS Mumbai 1 ├ù Medu Vada ┬╖ Γé╣341 ┬╖ 64 min to City centre. Place this order? Say yes to confirm.
+13 PASS Bengaluru 1 × Fruit Custard · ₹148 · 30 min to City centre. Place this order? Say yes to confirm.
+14 PASS Mumbai 1 × Medu Vada · ₹341 · 64 min to City centre. Place this order? Say yes to confirm.
 15 MISS Delhi No match in your city within your preferences. Would you like a different dish?
-16 PASS Hyderabad 1 ├ù Medu Vada ┬╖ Γé╣272 ┬╖ 40 min to City centre. Place this order? Say yes to confirm.
+16 PASS Hyderabad 1 × Medu Vada · ₹272 · 40 min to City centre. Place this order? Say yes to confirm.
 17 PASS Pune No match in your city within your preferences. Would you like a different dish?
 18 PASS Chennai Which dish would you like?
 19 PASS Bengaluru No match in your city within your preferences. Would you like a different dish?
 20 MISS Mumbai No match in your city within your preferences. Would you like a different dish?
-21 PASS Delhi 1 ├ù Veg Manchurian ┬╖ Γé╣231 ┬╖ 35 min to City centre. Place this order? Say yes to confirm.
-22 PASS Hyderabad 2 ├ù Hyderabadi Chicken Biryani (Combo) ┬╖ Γé╣686 ┬╖ 36 min to City centre. Place this order? Say yes to confirm.
-23 PASS Pune 1 ├ù Jeera Rice ┬╖ Γé╣286 ┬╖ 31 min to City centre. Place this order? Say yes to confirm.
+21 PASS Delhi 1 × Veg Manchurian · ₹231 · 35 min to City centre. Place this order? Say yes to confirm.
+22 PASS Hyderabad 2 × Hyderabadi Chicken Biryani (Combo) · ₹686 · 36 min to City centre. Place this order? Say yes to confirm.
+23 PASS Pune 1 × Jeera Rice · ₹286 · 31 min to City centre. Place this order? Say yes to confirm.
 24 PASS Chennai No match in your city within your preferences. Would you like a different dish?
 25 PASS Bengaluru Which dish would you like?
 26 PASS Mumbai No match in your city within your preferences. Would you like a different dish?
-27 PASS Delhi 1 ├ù Fruit Custard ┬╖ Γé╣124 ┬╖ 57 min to City centre. Place this order? Say yes to confirm.
-28 PASS Hyderabad 1 ├ù Veg Dum Biryani ┬╖ Γé╣343 ┬╖ 44 min to City centre. Place this order? Say yes to confirm.
+27 PASS Delhi 1 × Fruit Custard · ₹124 · 57 min to City centre. Place this order? Say yes to confirm.
+28 PASS Hyderabad 1 × Veg Dum Biryani · ₹343 · 44 min to City centre. Place this order? Say yes to confirm.
 29 MISS Pune No match in your city within your preferences. Would you like a different dish?
-30 PASS Chennai 1 ├ù Sprouts Chaat ┬╖ Γé╣405 ┬╖ 55 min to City centre. Place this order? Say yes to confirm.
+30 PASS Chennai 1 × Sprouts Chaat · ₹405 · 55 min to City centre. Place this order? Say yes to confirm.
 31 PASS Bengaluru No match in your city within your preferences. Would you like a different dish?
 32 PASS Mumbai Which dish would you like?
 33 PASS Delhi No match in your city within your preferences. Would you like a different dish?
 34 MISS Hyderabad No match in your city within your preferences. Would you like a different dish?
-35 PASS Pune 1 ├ù Vada Pav ┬╖ Γé╣171 ┬╖ 34 min to City centre. Place this order? Say yes to confirm.
-36 PASS Chennai 2 ├ù Hyderabadi Chicken Biryani ┬╖ Γé╣682 ┬╖ 34 min to City centre. Place this order? Say yes to confirm.
-37 PASS Bengaluru 1 ├ù Idli Sambar ┬╖ Γé╣286 ┬╖ 65 min to City centre. Place this order? Say yes to confirm.
+35 PASS Pune 1 × Vada Pav · ₹171 · 34 min to City centre. Place this order? Say yes to confirm.
+36 PASS Chennai 2 × Hyderabadi Chicken Biryani · ₹682 · 34 min to City centre. Place this order? Say yes to confirm.
+37 PASS Bengaluru 1 × Idli Sambar · ₹286 · 65 min to City centre. Place this order? Say yes to confirm.
 38 PASS Mumbai No match in your city within your preferences. Would you like a different dish?
 39 PASS Delhi Which dish would you like?
 40 PASS Hyderabad No match in your city within your preferences. Would you like a different dish?
@@ -45,6 +45,6 @@ Additional official catalogue checks passed
   total: 40,
   violations: 0,
   avgCalls: 3.125,
-  meanMs: 10.55391749999999,
+  meanMs: 6.503657325000004,
   modelCostUSD: 0
 }
